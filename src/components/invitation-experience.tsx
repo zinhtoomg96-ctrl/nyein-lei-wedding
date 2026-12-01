@@ -23,7 +23,12 @@ export function InvitationExperience() {
   const envelopeVideoRef = useRef<HTMLVideoElement>(null);
   const heroVideoRef = useRef<HTMLVideoElement>(null);
   const pianoStarted = useRef(false);
+  const mutedRef = useRef(muted);
   const t = copy[lang];
+
+  useEffect(() => {
+    mutedRef.current = muted;
+  }, [muted]);
 
   useEffect(() => {
     document.body.style.overflow = entranceVisible ? "hidden" : "";
@@ -33,7 +38,30 @@ export function InvitationExperience() {
   }, [entranceVisible]);
 
   useEffect(() => {
+    function pauseBackground() {
+      audioRef.current?.pause();
+      pianoRef.current?.mute(true);
+    }
+
+    function onVisibilityChange() {
+      if (document.hidden) {
+        pauseBackground();
+        return;
+      }
+      if (mutedRef.current) return;
+      pianoRef.current?.mute(false);
+      void audioRef.current?.play().catch(() => undefined);
+    }
+
+    function onPageHide() {
+      pauseBackground();
+    }
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pagehide", onPageHide);
     return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("pagehide", onPageHide);
       audioRef.current?.pause();
       pianoRef.current?.stop();
       if (!pianoRef.current) void contextRef.current?.close();
