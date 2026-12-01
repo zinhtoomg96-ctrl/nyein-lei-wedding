@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, type RefObject } from "react";
+import { useEffect, useState, type RefObject } from "react";
 import { petals } from "@/lib/particles";
 
 type Phase = "sealed" | "opening";
@@ -33,6 +33,7 @@ export function GoldenEnvelope({
   heroVideoRef: RefObject<HTMLVideoElement | null>;
 }) {
   const opening = phase === "opening";
+  const [filmStarted, setFilmStarted] = useState(false);
 
   useEffect(() => {
     const video = envelopeVideoRef.current;
@@ -42,14 +43,8 @@ export function GoldenEnvelope({
     if (video.readyState < 2) video.load();
   }, [envelopeVideoRef]);
 
-  useEffect(() => {
-    if (!opening || revealing) return;
-    const timer = window.setTimeout(onOpened, 7000);
-    return () => window.clearTimeout(timer);
-  }, [opening, revealing, onOpened]);
-
   function tapSeal() {
-    if (opening || revealing) return;
+    if (filmStarted || revealing) return;
     const envelope = envelopeVideoRef.current;
     const hero = heroVideoRef.current;
     arm(envelope);
@@ -62,9 +57,7 @@ export function GoldenEnvelope({
       }
     }
     // play() has to run inside the tap. A later effect loses the gesture on Safari.
-    void envelope?.play().catch(() => {
-      window.setTimeout(onOpened, 0);
-    });
+    void envelope?.play().catch(() => undefined);
     void hero
       ?.play()
       .then(() => {
@@ -82,7 +75,6 @@ export function GoldenEnvelope({
       })
       .catch(() => undefined);
     onOpen();
-    if (!envelope) window.setTimeout(onOpened, 0);
   }
 
   function finishFilm() {
@@ -102,9 +94,9 @@ export function GoldenEnvelope({
         <div className="media-frame envelope-glide mx-auto max-h-[90vh] w-full max-w-md overflow-hidden rounded-3xl shadow-2xl">
           <button
             type="button"
-            className={`envelope-card ${opening || revealing ? "is-opening" : ""}`}
+            className="envelope-card"
             onClick={tapSeal}
-            disabled={opening || revealing}
+            disabled={filmStarted || revealing}
             aria-label="Tap to Open"
           >
             <Image
@@ -122,12 +114,13 @@ export function GoldenEnvelope({
           </button>
           <video
             ref={envelopeVideoRef}
-            className={`opening-film ${opening || revealing ? "is-playing" : ""}`}
+            className={`opening-film ${filmStarted ? "is-playing" : ""}`}
             src="/envelope-open.mp4"
             muted
             playsInline
             preload="auto"
             {...inlineVideo}
+            onPlaying={() => setFilmStarted(true)}
             onEnded={finishFilm}
             onError={() => {
               if (opening) onOpened();
