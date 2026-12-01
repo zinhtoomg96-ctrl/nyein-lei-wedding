@@ -38,30 +38,55 @@ export function InvitationExperience() {
   }, [entranceVisible]);
 
   useEffect(() => {
-    function pauseBackground() {
-      audioRef.current?.pause();
-      pianoRef.current?.mute(true);
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+
+    function resetToEnvelope() {
+      const audio = audioRef.current;
+      if (audio) {
+        audio.pause();
+        try {
+          audio.currentTime = 0;
+        } catch {
+          /* the file may still be opening */
+        }
+      }
+      audioRef.current = null;
+      pianoRef.current?.stop();
+      pianoRef.current = null;
+      pianoStarted.current = false;
+      const context = contextRef.current;
+      if (context && context.state !== "closed") void context.close();
+      contextRef.current = null;
+      heroVideoRef.current?.pause();
+      envelopeVideoRef.current?.pause();
+      mutedRef.current = false;
+      setMuted(false);
+      setPhase("sealed");
+      setEntranceVisible(true);
+      window.scrollTo(0, 0);
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
     }
 
     function onVisibilityChange() {
-      if (document.hidden) {
-        pauseBackground();
-        return;
-      }
-      if (mutedRef.current) return;
-      pianoRef.current?.mute(false);
-      void audioRef.current?.play().catch(() => undefined);
+      if (document.hidden) resetToEnvelope();
     }
 
     function onPageHide() {
-      pauseBackground();
+      resetToEnvelope();
+    }
+
+    function onPageShow(event: PageTransitionEvent) {
+      if (event.persisted) window.location.reload();
     }
 
     document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("pageshow", onPageShow);
     return () => {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("pageshow", onPageShow);
       audioRef.current?.pause();
       pianoRef.current?.stop();
       if (!pianoRef.current) void contextRef.current?.close();
@@ -132,12 +157,15 @@ export function InvitationExperience() {
   }, [phase, entranceVisible]);
 
   function toggleMute() {
-    setMuted((current) => {
-      const next = !current;
-      if (audioRef.current) audioRef.current.muted = next;
-      pianoRef.current?.mute(next);
-      return next;
-    });
+    const next = !mutedRef.current;
+    mutedRef.current = next;
+    setMuted(next);
+    const audio = audioRef.current;
+    if (audio) {
+      audio.muted = next;
+      if (!next) void audio.play().catch(() => undefined);
+    }
+    pianoRef.current?.mute(next);
   }
 
   return (
@@ -166,7 +194,7 @@ export function InvitationExperience() {
             onClick={toggleMute}
             aria-pressed={muted}
             aria-label={muted ? t.unmute : t.mute}
-            className="fixed top-[max(1rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] z-40 grid h-11 w-11 place-items-center rounded-full border border-white/35 bg-black/35 text-[#f8f1e3] shadow-[0_8px_20px_rgba(0,0,0,0.25)] backdrop-blur-md"
+            className="pointer-events-auto fixed top-[max(1rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] z-50 grid h-11 w-11 place-items-center rounded-full border border-white/35 bg-black/35 text-[#f8f1e3] shadow-[0_8px_20px_rgba(0,0,0,0.25)] backdrop-blur-md"
           >
             {muted ? <VolumeX size={18} strokeWidth={1.75} /> : <Volume2 size={18} strokeWidth={1.75} />}
           </button>
